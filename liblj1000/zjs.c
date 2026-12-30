@@ -140,19 +140,30 @@ static int zpage(struct zbuf* z, const struct lj1000_page* page) {
         goto out;
     }
 
-    bid_payload = (uint32_t)bid_len;
-    bid_size = 16 + bid_payload;
-    if (bid_size % 16) {
-        bid_size += 16 - (bid_size % 16);
-    }
-    if (zchunk_header(z, bid_size, 5, 0) < 0 || zput(z, bid, bid_len) < 0) {
-        goto out;
-    }
-    if (bid_size > 16 + bid_payload) {
-        uint8_t pad[16] = {0};
-        if (zput(z, pad, bid_size - 16 - bid_payload) < 0) {
-            goto out;
-        }
+    /* Windows starts another type-5 chunk at 64 KiB. */
+    {
+        size_t off = 0;
+        do {
+            size_t payload = bid_len - off;
+            if (payload > 65536) {
+                payload = 65536;
+            }
+            bid_payload = (uint32_t)payload;
+            bid_size = 16 + bid_payload;
+            if (off + payload == bid_len && (bid_size % 16)) {
+                bid_size += 16 - (bid_size % 16);
+            }
+            if (zchunk_header(z, bid_size, 5, 0) < 0 || zput(z, bid + off, payload) < 0) {
+                goto out;
+            }
+            if (bid_size > 16 + bid_payload) {
+                uint8_t pad[16] = {0};
+                if (zput(z, pad, bid_size - 16 - bid_payload) < 0) {
+                    goto out;
+                }
+            }
+            off += payload;
+        } while (off < bid_len);
     }
     if (zempty(z, 6) < 0 || zempty(z, 3) < 0) {
         goto out;

@@ -73,6 +73,25 @@ int main(void) {
     expect(read_be32(zjs + 0x2c) == 16 + 13 * 12, "start page size");
     expect(read_be32(zjs + 0x30) == 2, "start page type");
     expect(read_be32(zjs + 0x34) == 13, "start page item count");
+    {
+        size_t off = 4;
+        int type5 = 0;
+        while (off + 16 <= zjs_len) {
+            uint32_t size = read_be32(zjs + off);
+            uint32_t type = read_be32(zjs + off + 4);
+            expect(size >= 16 && off + size <= zjs_len, "chunk bounds");
+            if (type == 5) {
+                type5++;
+                expect(size <= 16 + 65536, "bid chunk max");
+            }
+            if (size < 16) {
+                break;
+            }
+            off += size;
+        }
+        expect(type5 >= 1, "bid chunk");
+        expect(off == zjs_len, "zjs consumed");
+    }
 
     stride = lj1000_jbig_stride(64);
     bits = calloc((size_t)stride, 64);

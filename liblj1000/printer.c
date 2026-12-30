@@ -80,7 +80,10 @@ int lj1000_upload_firmware(lj1000_usb* usb, const uint8_t* fw, size_t fw_len) {
 int lj1000_ensure_firmware(lj1000_usb* usb, const uint8_t* fw, size_t fw_len) {
     char id[256];
     if (lj1000_read_id(usb, id, (int)sizeof(id)) < 0) {
-        return -1;
+        if (!usb->ops.reopen || usb->ops.reopen(usb->ops.ctx) < 0 ||
+            lj1000_read_id(usb, id, (int)sizeof(id)) < 0) {
+            return -1;
+        }
     }
     if (lj1000_id_has_fwver(id)) {
         return 0;
@@ -147,12 +150,19 @@ int lj1000_wait_ready(lj1000_usb* usb, unsigned timeout_ms, struct lj1000_status
     return -1;
 }
 
-static int wait_enddoc(lj1000_usb* usb, unsigned timeout_ms) {
+static int reply_saw_job(const char* buf) {
+    return buf && (strstr(buf, "JOB START") || strstr(buf, "JOB END") || strstr(buf, "USTATUS PAGE"));
+}
+
+static int wait_enddoc(lj1000_usb* usb, unsigned timeout_ms, int* saw_job) {
     char buf[2048];
     int got = 0;
     unsigned waited = 0;
 
     buf[0] = 0;
+    if (saw_job) {
+        *saw_job = 0;
+    }
     while (waited < timeout_ms && got < (int)sizeof(buf) - 1) {
         int n = usb->ops.bulk_in(usb->ops.ctx, (uint8_t*)buf + got, (int)sizeof(buf) - 1 - got,
                                  1000);
@@ -160,12 +170,49 @@ static int wait_enddoc(lj1000_usb* usb, unsigned timeout_ms) {
         if (n > 0) {
             got += n;
             buf[got] = 0;
+            if (saw_job && reply_saw_job(buf)) {
+                *saw_job = 1;
+            }
             if (strstr(buf, "ENDDOCPORT")) {
                 return 0;
             }
         }
     }
+    if (saw_job && reply_saw_job(buf)) {
+        *saw_job = 1;
+    }
     return strstr(buf, "ENDDOCPORT") ? 0 : -1;
+}
+
+static int wait_job_finished(lj1000_usb* usb, unsigned timeout_ms, int saw_job,
+                             struct lj1000_status* st) {
+    unsigned waited = 0;
+    struct lj1000_status local;
+    if (!st) {
+        st = &local;
+    }
+    while (waited <= timeout_ms) {
+        if (lj1000_query_status(usb, st) == 0) {
+            if (st->code == LJ1000_CODE_BUSY || st->code == LJ1000_CODE_INIT) {
+                saw_job = 1;
+            } else if (st->code == LJ1000_CODE_READY) {
+                /* The first READY after ENDDOCPORT can arrive before the
+                 * engine goes busy. Keep the session open until the job
+                 * has actually run. */
+                if (saw_job) {
+                    return 0;
+                }
+            } else if (st->code == LJ1000_CODE_PAPER) {
+                /* Last sheet can leave the tray after a successful page. */
+                return saw_job ? 0 : -1;
+            } else if (st->code > 0) {
+                return -1;
+            }
+        }
+        sleep_ms(usb, 500);
+        waited += 500;
+    }
+    return -1;
 }
 
 int lj1000_print_pages(lj1000_usb* usb, const uint8_t* fw, size_t fw_len,
@@ -225,11 +272,14 @@ int lj1000_print_pages(lj1000_usb* usb, const uint8_t* fw, size_t fw_len,
     if (n < 0 || lj1000_write_all(usb, (const uint8_t*)pjl, (size_t)n) < 0) {
         goto out;
     }
-    if (wait_enddoc(usb, 30000) < 0) {
-        goto out;
-    }
-    if (lj1000_wait_ready(usb, 30000, st) < 0) {
-        goto out;
+    {
+        int saw_job = 0;
+        if (wait_enddoc(usb, 30000, &saw_job) < 0) {
+            goto out;
+        }
+        if (wait_job_finished(usb, 30000, saw_job, st) < 0) {
+            goto out;
+        }
     }
     rc = 0;
 out:
