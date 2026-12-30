@@ -1,0 +1,6 @@
+JBIG-KIT 2.1
+Copyright 1995-2014 Markus Kuhn
+License: GPL-2.0-or-later
+Source: http://www.cl.cam.ac.uk/~mgk25/jbigkit/
+
+Imported unmodified encoder sources: jbig.c, jbig.h, jbig_ar.c, jbig_ar.h.
