@@ -28,7 +28,9 @@ cc_library_shared {
         "-Wall",
         "-Wextra",
         "-Wno-unused-parameter",
+        "-Wno-macro-redefined",
     ],
+    header_libs: ["jni_headers"],
     sdk_version: "current",
     stl: "none",
 }
