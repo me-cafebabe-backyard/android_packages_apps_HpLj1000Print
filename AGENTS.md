@@ -58,6 +58,9 @@ keep it in sync with every behavior, command, or packaging change.
   the USB session open until the engine has gone busy or reported
   `JOB START` / `JOB END`, and only then accept `CODE=10001`. The first
   `10001` after `ENDDOCPORT` can arrive before printing starts.
+- A completion wait that times out is a failed job, even if the last
+  status is `CODE=10001`. Keep unsolicited USTATUS from bulk IN; a
+  status query must not discard `JOB START`.
 - If the last sheet leaves the tray after a successful page, `CODE=11000`
   is paper-out for the next job. Do not fail the job that already printed.
 - Split type-5 BID data into chunks of at most 64 KiB, matching the
@@ -101,9 +104,9 @@ keep it in sync with every behavior, command, or packaging change.
 - `Mx=0` closed the ATMOVE truncation. Page 1 can keep the bars and
   footer.
 - Job completion, post-job paper-out, USB reopen, landscape, and 64 KiB
-  BID splits are implemented. Confirm them with a two-page job that
-  stays open until the second sheet ejects, and with a job that ends
-  on an empty tray.
+  BID splits are implemented. A timeout that never saw the engine run
+  must fail the job. Confirm completion stays open until the sheet
+  ejects and finishes well under 60 seconds.
 - `CODE=11000` still latches after paper is reloaded. Recovery needs a
   power cycle and another firmware upload.
 

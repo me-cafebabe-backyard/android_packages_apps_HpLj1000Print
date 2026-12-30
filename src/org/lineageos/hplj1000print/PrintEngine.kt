@@ -74,7 +74,9 @@ class PrintEngine(private val context: Context) {
                     reply.contains("USTATUS PAGE")
             val done = session.waitJobFinished(60000, sawJob)
             if (done != UsbPrinter.CODE_READY) {
-                throw IllegalStateException(statusMessage(done))
+                throw IllegalStateException(
+                    if (done < 0) context.getString(R.string.error_print) else statusMessage(done)
+                )
             }
         } finally {
             session.close()

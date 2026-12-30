@@ -117,12 +117,13 @@ class UsbPrinter(private val context: Context) {
             return null
         }
 
-        fun drain() {
+        fun drain(): String {
+            val acc = StringBuilder()
             repeat(32) {
-                if (readIn(50) == null) {
-                    return
-                }
+                val chunk = readIn(50) ?: return acc.toString()
+                acc.append(String(chunk, Charsets.ISO_8859_1))
             }
+            return acc.toString()
         }
 
         fun readPjlReply(timeoutMs: Int): String {
@@ -139,11 +140,15 @@ class UsbPrinter(private val context: Context) {
         }
 
         fun queryStatus(): Int {
-            drain()
-            val query = Native.pjlStatusQuery() ?: return -1
+            return queryStatusKeepingUstatus().first
+        }
+
+        fun queryStatusKeepingUstatus(): Pair<Int, String> {
+            val pending = drain()
+            val query = Native.pjlStatusQuery() ?: return Pair(-1, pending)
             writeAll(query)
-            val reply = readPjlReply(5000)
-            return Native.parseStatusCode(reply)
+            val reply = pending + readPjlReply(5000)
+            return Pair(Native.parseStatusCode(reply), reply)
         }
 
         fun waitReady(timeoutMs: Int): Int {
@@ -167,7 +172,11 @@ class UsbPrinter(private val context: Context) {
             var last = -1
             var sawJob = sawJobStart
             while (SystemClock.elapsedRealtime() < deadline) {
-                last = queryStatus()
+                val status = queryStatusKeepingUstatus()
+                last = status.first
+                if (replySawJob(status.second)) {
+                    sawJob = true
+                }
                 if (last == CODE_BUSY || last == CODE_INIT) {
                     sawJob = true
                 } else if (last == CODE_READY) {
@@ -181,7 +190,16 @@ class UsbPrinter(private val context: Context) {
                 }
                 SystemClock.sleep(500)
             }
-            return last
+            if (sawJob && (last == CODE_READY || last == CODE_PAPER)) {
+                return CODE_READY
+            }
+            return -1
+        }
+
+        private fun replySawJob(reply: String): Boolean {
+            return reply.contains("JOB START") ||
+                reply.contains("JOB END") ||
+                reply.contains("USTATUS PAGE")
         }
 
         fun ensureFirmware(): Boolean {
