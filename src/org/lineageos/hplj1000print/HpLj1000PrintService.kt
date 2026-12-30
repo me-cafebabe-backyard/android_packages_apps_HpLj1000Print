@@ -27,6 +27,7 @@ import android.printservice.PrintJob
 import android.printservice.PrintService
 import android.printservice.PrinterDiscoverySession
 import android.util.Log
+import java.io.File
 import java.util.concurrent.Executors
 
 class HpLj1000PrintService : PrintService() {
@@ -116,7 +117,8 @@ class HpLj1000PrintService : PrintService() {
         copies: Int,
     ): List<ByteArray> {
         val pages = mutableListOf<ByteArray>()
-        PdfRenderer(pfd).use { renderer ->
+        val seekable = copyToSeekablePdf(pfd)
+        PdfRenderer(seekable).use { renderer ->
             for (i in 0 until renderer.pageCount) {
                 renderer.openPage(i).use { page ->
                     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -137,7 +139,17 @@ class HpLj1000PrintService : PrintService() {
                 }
             }
         }
+        seekable.close()
         return pages
+    }
+
+    private fun copyToSeekablePdf(pfd: ParcelFileDescriptor): ParcelFileDescriptor {
+        val tmp = File.createTempFile("lj1000", ".pdf", cacheDir)
+        ParcelFileDescriptor.AutoCloseInputStream(pfd).use { input ->
+            tmp.outputStream().use { output -> input.copyTo(output) }
+        }
+        tmp.deleteOnExit()
+        return ParcelFileDescriptor.open(tmp, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
     private fun requestPermission(device: UsbDevice) {
