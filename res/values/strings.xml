@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The LineageOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="app_name">HP LaserJet 1000</string>
+    <string name="printer_name">HP LaserJet 1000</string>
+    <string name="error_no_printer">Printer is not connected</string>
+    <string name="error_usb_permission">USB permission is required</string>
+    <string name="error_firmware">Could not load printer firmware</string>
+    <string name="error_print">Print failed</string>
+    <string name="error_paper">Load paper, then power-cycle the printer if it stays offline</string>
+    <string name="error_cover">Close the printer cover</string>
+    <string name="error_jam">Clear the paper jam</string>
+    <string name="status_ready">Ready</string>
+</resources>

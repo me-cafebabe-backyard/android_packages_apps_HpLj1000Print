@@ -1,0 +1,46 @@
+//
+// SPDX-FileCopyrightText: The LineageOS Project
+// SPDX-License-Identifier: Apache-2.0
+//
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+cc_library_shared {
+    name: "libhplj1000jni",
+    srcs: [
+        "jni/hplj1000_jni.c",
+        "liblj1000/paper.c",
+        "liblj1000/raster.c",
+        "liblj1000/jbig_wrap.c",
+        "liblj1000/pjl.c",
+        "liblj1000/zjs.c",
+        "liblj1000/printer.c",
+        "third_party/jbigkit/jbig.c",
+        "third_party/jbigkit/jbig_ar.c",
+    ],
+    local_include_dirs: [
+        "liblj1000",
+        "third_party/jbigkit",
+    ],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Wno-unused-parameter",
+    ],
+    sdk_version: "current",
+    stl: "none",
+}
+
+android_app {
+    name: "HpLj1000Print",
+    srcs: ["src/**/*.kt"],
+    resource_dirs: ["res"],
+    asset_dirs: ["assets"],
+    sdk_version: "current",
+    product_specific: true,
+    jni_libs: ["libhplj1000jni"],
+    use_embedded_native_libs: true,
+    kotlincflags: ["-Werror"],
+}
