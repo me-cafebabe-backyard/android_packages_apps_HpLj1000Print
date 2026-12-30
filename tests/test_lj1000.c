@@ -11,33 +11,29 @@
 
 static int failures;
 
-static void expect(int cond, const char *msg)
-{
+static void expect(int cond, const char* msg) {
     if (!cond) {
         fprintf(stderr, "FAIL: %s\n", msg);
         failures++;
     }
 }
 
-static uint32_t read_be32(const uint8_t *p)
-{
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
-           ((uint32_t)p[2] << 8) | p[3];
+static uint32_t read_be32(const uint8_t* p) {
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
 }
 
-int main(void)
-{
+int main(void) {
     int w;
     int h;
     uint8_t gray[64 * 64];
     struct lj1000_page page;
-    uint8_t *zjs = NULL;
+    uint8_t* zjs = NULL;
     size_t zjs_len = 0;
     struct lj1000_status st;
     char pjl[512];
     uint8_t bie_head[20];
-    uint8_t *bits;
-    uint8_t *bie = NULL;
+    uint8_t* bits;
+    uint8_t* bie = NULL;
     size_t bie_len = 0;
     int stride;
 
@@ -53,8 +49,7 @@ int main(void)
                                &st) == 0,
            "parse ready");
     expect(st.code == 10001 && st.online == 1, "ready fields");
-    expect(lj1000_parse_status("CODE=40021\r\nONLINE=TRUE\r\n", &st) == 0,
-           "parse cover");
+    expect(lj1000_parse_status("CODE=40021\r\nONLINE=TRUE\r\n", &st) == 0, "parse cover");
     expect(st.code == 40021, "cover code");
 
     expect(lj1000_build_pjl_preamble(pjl, sizeof(pjl)) > 0, "preamble");
@@ -83,14 +78,13 @@ int main(void)
     bits = calloc((size_t)stride, 64);
     expect(bits != NULL, "bits");
     expect(lj1000_halftone(gray, 64, 64, bits, stride) == 0, "halftone");
-    expect(lj1000_jbig_encode(bits, 64, 64, stride, &bie, &bie_len) == 0,
-           "jbig");
+    expect(lj1000_jbig_encode(bits, 64, 64, stride, &bie, &bie_len) == 0, "jbig");
     expect(bie_len >= 20, "bie length");
     memcpy(bie_head, bie, 20);
     expect(bie_head[2] == 1, "bih planes");
     expect(bie_head[19] == 0x5c, "bih options");
-    expect(((bie_head[12] << 24) | (bie_head[13] << 16) | (bie_head[14] << 8) |
-            bie_head[15]) == 128,
+    expect(((bie_head[12] << 24) | (bie_head[13] << 16) | (bie_head[14] << 8) | bie_head[15]) ==
+                   128,
            "bih L0");
 
     free(bits);

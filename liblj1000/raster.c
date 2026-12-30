@@ -8,16 +8,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-int lj1000_halftone(const uint8_t *gray, int width, int height, uint8_t *bits,
-                    int stride)
-{
+int lj1000_halftone(const uint8_t* gray, int width, int height, uint8_t* bits, int stride) {
     int x;
     int y;
-    int *err;
-    int *next;
+    int* err;
+    int* next;
 
-    if (!gray || !bits || width <= 0 || height <= 0 ||
-        stride < lj1000_jbig_stride(width)) {
+    if (!gray || !bits || width <= 0 || height <= 0 || stride < lj1000_jbig_stride(width)) {
         return -1;
     }
 
@@ -62,8 +59,7 @@ int lj1000_halftone(const uint8_t *gray, int width, int height, uint8_t *bits,
     return 0;
 }
 
-void lj1000_make_test_page(uint8_t *gray, int width, int height)
-{
+void lj1000_make_test_page(uint8_t* gray, int width, int height) {
     int x;
     int y;
     int box = width / 8;

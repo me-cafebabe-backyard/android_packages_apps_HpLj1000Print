@@ -11,17 +11,16 @@
 #include <string.h>
 
 struct jbig_out {
-    uint8_t *data;
+    uint8_t* data;
     size_t len;
     size_t cap;
 };
 
-static void data_out(unsigned char *start, size_t len, void *file)
-{
-    struct jbig_out *out = file;
+static void data_out(unsigned char* start, size_t len, void* file) {
+    struct jbig_out* out = file;
     if (out->len + len > out->cap) {
         size_t cap = out->cap ? out->cap * 2 : 4096;
-        uint8_t *p;
+        uint8_t* p;
         while (cap < out->len + len) {
             cap *= 2;
         }
@@ -36,13 +35,12 @@ static void data_out(unsigned char *start, size_t len, void *file)
     out->len += len;
 }
 
-int lj1000_jbig_encode(const uint8_t *bits, int width, int height, int stride,
-                       uint8_t **out, size_t *out_len)
-{
+int lj1000_jbig_encode(const uint8_t* bits, int width, int height, int stride, uint8_t** out,
+                       size_t* out_len) {
     struct jbg_enc_state se;
     struct jbig_out buf = {0};
-    unsigned char *planes[1];
-    uint8_t *packed = NULL;
+    unsigned char* planes[1];
+    uint8_t* packed = NULL;
     int y;
 
     if (!bits || !out || !out_len || width <= 0 || height <= 0) {
@@ -59,10 +57,9 @@ int lj1000_jbig_encode(const uint8_t *bits, int width, int height, int stride,
     }
 
     planes[0] = packed;
-    jbg_enc_init(&se, (unsigned long)width, (unsigned long)height, 1, planes,
-                 data_out, &buf);
-    jbg_enc_options(&se, JBG_ILEAVE | JBG_SMID,
-                    JBG_LRLTWO | JBG_TPDON | JBG_TPBON | JBG_DPON, 128, 16, 0);
+    jbg_enc_init(&se, (unsigned long)width, (unsigned long)height, 1, planes, data_out, &buf);
+    jbg_enc_options(&se, JBG_ILEAVE | JBG_SMID, JBG_LRLTWO | JBG_TPDON | JBG_TPBON | JBG_DPON, 128,
+                    16, 0);
     jbg_enc_out(&se);
     jbg_enc_free(&se);
     free(packed);

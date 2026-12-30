@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#include "lj1000.h"
 #include "usb_libusb.h"
+#include "lj1000.h"
 
 #include <libusb-1.0/libusb.h>
 #include <stdio.h>
@@ -14,36 +14,31 @@
 #include <unistd.h>
 
 struct host_usb {
-    libusb_context *ctx;
-    libusb_device_handle *handle;
+    libusb_context* ctx;
+    libusb_device_handle* handle;
 };
 
-static void host_sleep(void *ctx, unsigned ms)
-{
+static void host_sleep(void* ctx, unsigned ms) {
     (void)ctx;
     usleep(ms * 1000);
 }
 
-static int host_bulk_out(void *ctx, const uint8_t *buf, int len,
-                         unsigned timeout_ms)
-{
-    struct host_usb *h = ctx;
+static int host_bulk_out(void* ctx, const uint8_t* buf, int len, unsigned timeout_ms) {
+    struct host_usb* h = ctx;
     int transferred = 0;
-    int rc = libusb_bulk_transfer(h->handle, LJ1000_EP_OUT, (unsigned char *)buf,
-                                  len, &transferred, timeout_ms);
+    int rc = libusb_bulk_transfer(h->handle, LJ1000_EP_OUT, (unsigned char*)buf, len, &transferred,
+                                  timeout_ms);
     return rc == 0 ? transferred : -1;
 }
 
-static unsigned now_ms(void)
-{
+static unsigned now_ms(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (unsigned)(ts.tv_sec * 1000u + ts.tv_nsec / 1000000u);
 }
 
-static int host_bulk_in(void *ctx, uint8_t *buf, int len, unsigned timeout_ms)
-{
-    struct host_usb *h = ctx;
+static int host_bulk_in(void* ctx, uint8_t* buf, int len, unsigned timeout_ms) {
+    struct host_usb* h = ctx;
     unsigned start = now_ms();
 
     /* The printer often returns a zero-length packet while idle. */
@@ -57,8 +52,7 @@ static int host_bulk_in(void *ctx, uint8_t *buf, int len, unsigned timeout_ms)
             return 0;
         }
         remain = timeout_ms - elapsed;
-        rc = libusb_bulk_transfer(h->handle, LJ1000_EP_IN, buf, len,
-                                  &transferred, remain);
+        rc = libusb_bulk_transfer(h->handle, LJ1000_EP_IN, buf, len, &transferred, remain);
         if (rc == LIBUSB_ERROR_TIMEOUT) {
             return 0;
         }
@@ -71,12 +65,10 @@ static int host_bulk_in(void *ctx, uint8_t *buf, int len, unsigned timeout_ms)
     }
 }
 
-static int host_get_id(void *ctx, char *buf, int buflen)
-{
-    struct host_usb *h = ctx;
+static int host_get_id(void* ctx, char* buf, int buflen) {
+    struct host_usb* h = ctx;
     unsigned char tmp[1024];
-    int rc = libusb_control_transfer(h->handle, 0xa1, 0, 0, 0, tmp, sizeof(tmp),
-                                     2000);
+    int rc = libusb_control_transfer(h->handle, 0xa1, 0, 0, 0, tmp, sizeof(tmp), 2000);
     int idlen;
     if (rc < 2) {
         return -1;
@@ -97,8 +89,7 @@ static int host_get_id(void *ctx, char *buf, int buflen)
     return idlen;
 }
 
-static int host_open_handle(struct host_usb *h)
-{
+static int host_open_handle(struct host_usb* h) {
     int rc;
     if (h->handle) {
         libusb_release_interface(h->handle, 0);
@@ -127,14 +118,12 @@ static int host_open_handle(struct host_usb *h)
     return 0;
 }
 
-static int host_reopen(void *ctx)
-{
+static int host_reopen(void* ctx) {
     return host_open_handle(ctx);
 }
 
-int lj1000_usb_libusb_open(lj1000_usb *usb)
-{
-    struct host_usb *h = calloc(1, sizeof(*h));
+int lj1000_usb_libusb_open(lj1000_usb* usb) {
+    struct host_usb* h = calloc(1, sizeof(*h));
     if (!h) {
         return -1;
     }
@@ -156,9 +145,8 @@ int lj1000_usb_libusb_open(lj1000_usb *usb)
     return 0;
 }
 
-void lj1000_usb_libusb_close(lj1000_usb *usb)
-{
-    struct host_usb *h = usb->ops.ctx;
+void lj1000_usb_libusb_close(lj1000_usb* usb) {
+    struct host_usb* h = usb->ops.ctx;
     if (!h) {
         return;
     }

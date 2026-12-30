@@ -10,10 +10,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-static uint8_t *read_file(const char *path, size_t *len)
-{
-    FILE *f = fopen(path, "rb");
-    uint8_t *buf;
+static uint8_t* read_file(const char* path, size_t* len) {
+    FILE* f = fopen(path, "rb");
+    uint8_t* buf;
     long n;
     if (!f) {
         return NULL;
@@ -39,8 +38,7 @@ static uint8_t *read_file(const char *path, size_t *len)
     return buf;
 }
 
-static const char *firmware_path(int argc, char **argv)
-{
+static const char* firmware_path(int argc, char** argv) {
     int i;
     for (i = 1; i < argc - 1; i++) {
         if (strcmp(argv[i], "--firmware") == 0) {
@@ -50,23 +48,21 @@ static const char *firmware_path(int argc, char **argv)
     return "firmware/sihp1000.img";
 }
 
-static void usage(const char *argv0)
-{
+static void usage(const char* argv0) {
     fprintf(stderr,
             "usage: %s [--firmware path] status|firmware|print-test "
             "[--paper letter|a4] [--dpi 300|600]\n",
             argv0);
 }
 
-int main(int argc, char **argv)
-{
-    const char *cmd = NULL;
-    const char *fw_path;
+int main(int argc, char** argv) {
+    const char* cmd = NULL;
+    const char* fw_path;
     int paper = LJ1000_PAPER_A4;
     int dpi = 600;
     int i;
     lj1000_usb usb;
-    uint8_t *fw = NULL;
+    uint8_t* fw = NULL;
     size_t fw_len = 0;
     char id[256];
     struct lj1000_status st = {0};
@@ -79,8 +75,7 @@ int main(int argc, char **argv)
             continue;
         }
         if (strcmp(argv[i], "--paper") == 0 && i + 1 < argc) {
-            paper = strcmp(argv[++i], "letter") == 0 ? LJ1000_PAPER_LETTER
-                                                     : LJ1000_PAPER_A4;
+            paper = strcmp(argv[++i], "letter") == 0 ? LJ1000_PAPER_LETTER : LJ1000_PAPER_A4;
             continue;
         }
         if (strcmp(argv[i], "--dpi") == 0 && i + 1 < argc) {
@@ -130,7 +125,7 @@ int main(int argc, char **argv)
         struct lj1000_page page;
         int w;
         int h;
-        uint8_t *gray;
+        uint8_t* gray;
         if (lj1000_paper_raster(paper, dpi, &w, &h) < 0) {
             fprintf(stderr, "bad paper/dpi\n");
             goto out;
@@ -154,8 +149,7 @@ int main(int argc, char **argv)
         } else {
             fprintf(stderr, "print failed");
             if (st.code) {
-                fprintf(stderr, " CODE=%d %s", st.code,
-                        lj1000_status_text(st.code));
+                fprintf(stderr, " CODE=%d %s", st.code, lj1000_status_text(st.code));
             }
             fprintf(stderr, "\n");
         }

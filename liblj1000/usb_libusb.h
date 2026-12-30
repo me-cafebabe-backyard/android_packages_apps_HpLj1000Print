@@ -8,7 +8,7 @@
 
 #include "lj1000.h"
 
-int lj1000_usb_libusb_open(lj1000_usb *usb);
-void lj1000_usb_libusb_close(lj1000_usb *usb);
+int lj1000_usb_libusb_open(lj1000_usb* usb);
+void lj1000_usb_libusb_close(lj1000_usb* usb);
 
 #endif

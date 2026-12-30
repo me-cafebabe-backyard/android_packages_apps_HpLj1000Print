@@ -5,21 +5,18 @@
 
 #include "lj1000.h"
 
-int lj1000_muldiv(int n, int a, int b)
-{
+int lj1000_muldiv(int n, int a, int b) {
     if (b == 0) {
         return 0;
     }
     return (n * a + b / 2) / b;
 }
 
-int lj1000_jbig_stride(int width)
-{
+int lj1000_jbig_stride(int width) {
     return (width + 7) / 8;
 }
 
-int lj1000_paper_raster(int paper, int dpi, int *width, int *height)
-{
+int lj1000_paper_raster(int paper, int dpi, int* width, int* height) {
     int paper_w;
     int paper_h;
     int unit;
@@ -36,20 +33,20 @@ int lj1000_paper_raster(int paper, int dpi, int *width, int *height)
     }
 
     switch (paper) {
-    case LJ1000_PAPER_LETTER:
-        paper_w = 850;
-        paper_h = 1100;
-        unit = 4;
-        margin_units = 300;
-        break;
-    case LJ1000_PAPER_A4:
-        paper_w = 2100;
-        paper_h = 2970;
-        unit = 2;
-        margin_units = 118;
-        break;
-    default:
-        return -1;
+        case LJ1000_PAPER_LETTER:
+            paper_w = 850;
+            paper_h = 1100;
+            unit = 4;
+            margin_units = 300;
+            break;
+        case LJ1000_PAPER_A4:
+            paper_w = 2100;
+            paper_h = 2970;
+            unit = 2;
+            margin_units = 118;
+            break;
+        default:
+            return -1;
     }
 
     margin = lj1000_muldiv(50, 100, margin_units);

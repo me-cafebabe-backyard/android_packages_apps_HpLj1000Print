@@ -11,8 +11,7 @@
 
 static const char kUel[] = "\x1b%-12345X";
 
-int lj1000_build_pjl_preamble(char *buf, size_t buflen)
-{
+int lj1000_build_pjl_preamble(char* buf, size_t buflen) {
     int n = snprintf(buf, buflen,
                      "%s@PJL\r\n"
                      "@PJL SET DENSITY=3\r\n"
@@ -27,8 +26,7 @@ int lj1000_build_pjl_preamble(char *buf, size_t buflen)
     return (n < 0 || (size_t)n >= buflen) ? -1 : n;
 }
 
-int lj1000_build_pjl_trailer(char *buf, size_t buflen)
-{
+int lj1000_build_pjl_trailer(char* buf, size_t buflen) {
     int n = snprintf(buf, buflen,
                      "%s@PJL\r\n"
                      "@PJL USTATUSOFF\r\n"
@@ -41,8 +39,7 @@ int lj1000_build_pjl_trailer(char *buf, size_t buflen)
     return (n < 0 || (size_t)n >= buflen) ? -1 : n;
 }
 
-int lj1000_build_pjl_status_query(char *buf, size_t buflen)
-{
+int lj1000_build_pjl_status_query(char* buf, size_t buflen) {
     int n = snprintf(buf, buflen,
                      "%s@PJL\r\n"
                      "@PJL INFO STATUS\r\n"
@@ -51,9 +48,8 @@ int lj1000_build_pjl_status_query(char *buf, size_t buflen)
     return (n < 0 || (size_t)n >= buflen) ? -1 : n;
 }
 
-int lj1000_parse_status(const char *reply, struct lj1000_status *st)
-{
-    const char *p;
+int lj1000_parse_status(const char* reply, struct lj1000_status* st) {
+    const char* p;
 
     if (!reply || !st) {
         return -1;
@@ -69,8 +65,8 @@ int lj1000_parse_status(const char *reply, struct lj1000_status *st)
     st->online = (p && strncmp(p + 7, "TRUE", 4) == 0) ? 1 : 0;
     p = strstr(reply, "DISPLAY=");
     if (p) {
-        const char *start = strchr(p, '"');
-        const char *end;
+        const char* start = strchr(p, '"');
+        const char* end;
         if (start) {
             start++;
             end = strchr(start, '"');
@@ -86,32 +82,31 @@ int lj1000_parse_status(const char *reply, struct lj1000_status *st)
     return 0;
 }
 
-const char *lj1000_status_text(int code)
-{
+const char* lj1000_status_text(int code) {
     switch (code) {
-    case LJ1000_CODE_READY:
-        return "Ready";
-    case LJ1000_CODE_BUSY:
-        return "Busy";
-    case LJ1000_CODE_INIT:
-        return "Initializing";
-    case LJ1000_CODE_PAPER:
-        return "Load paper";
-    case LJ1000_CODE_COVER:
-        return "Cover open";
-    case LJ1000_CODE_JAM:
-    case LJ1000_CODE_JAM_ALT:
-    case 40110:
-        return "Paper jam";
-    case 40024:
-        return "Paper path fault";
-    case 40200:
-    case 50003:
-    case 50005:
-    case 50007:
-    case 50500:
-        return "Printer error";
-    default:
-        return "Unknown printer status";
+        case LJ1000_CODE_READY:
+            return "Ready";
+        case LJ1000_CODE_BUSY:
+            return "Busy";
+        case LJ1000_CODE_INIT:
+            return "Initializing";
+        case LJ1000_CODE_PAPER:
+            return "Load paper";
+        case LJ1000_CODE_COVER:
+            return "Cover open";
+        case LJ1000_CODE_JAM:
+        case LJ1000_CODE_JAM_ALT:
+        case 40110:
+            return "Paper jam";
+        case 40024:
+            return "Paper path fault";
+        case 40200:
+        case 50003:
+        case 50005:
+        case 50007:
+        case 50500:
+            return "Printer error";
+        default:
+            return "Unknown printer status";
     }
 }

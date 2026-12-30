@@ -9,19 +9,16 @@
 #include <stdlib.h>
 #include <string.h>
 
-static void sleep_ms(lj1000_usb *usb, unsigned ms)
-{
+static void sleep_ms(lj1000_usb* usb, unsigned ms) {
     if (usb->ops.sleep_ms) {
         usb->ops.sleep_ms(usb->ops.ctx, ms);
     }
 }
 
-int lj1000_write_all(lj1000_usb *usb, const uint8_t *buf, size_t len)
-{
+int lj1000_write_all(lj1000_usb* usb, const uint8_t* buf, size_t len) {
     size_t off = 0;
     while (off < len) {
-        int chunk = (int)((len - off) > LJ1000_USB_CHUNK ? LJ1000_USB_CHUNK
-                                                         : (len - off));
+        int chunk = (int)((len - off) > LJ1000_USB_CHUNK ? LJ1000_USB_CHUNK : (len - off));
         int n = usb->ops.bulk_out(usb->ops.ctx, buf + off, chunk, 10000);
         if (n != chunk) {
             return -1;
@@ -31,8 +28,7 @@ int lj1000_write_all(lj1000_usb *usb, const uint8_t *buf, size_t len)
     return 0;
 }
 
-int lj1000_drain_in(lj1000_usb *usb)
-{
+int lj1000_drain_in(lj1000_usb* usb) {
     uint8_t tmp[256];
     int i;
     for (i = 0; i < 32; i++) {
@@ -44,21 +40,18 @@ int lj1000_drain_in(lj1000_usb *usb)
     return 0;
 }
 
-int lj1000_read_id(lj1000_usb *usb, char *buf, int buflen)
-{
+int lj1000_read_id(lj1000_usb* usb, char* buf, int buflen) {
     if (!usb->ops.get_device_id) {
         return -1;
     }
     return usb->ops.get_device_id(usb->ops.ctx, buf, buflen);
 }
 
-int lj1000_id_has_fwver(const char *id)
-{
+int lj1000_id_has_fwver(const char* id) {
     return id && strstr(id, "FWVER:") != NULL;
 }
 
-int lj1000_upload_firmware(lj1000_usb *usb, const uint8_t *fw, size_t fw_len)
-{
+int lj1000_upload_firmware(lj1000_usb* usb, const uint8_t* fw, size_t fw_len) {
     char id[256];
     int tries;
 
@@ -73,8 +66,7 @@ int lj1000_upload_firmware(lj1000_usb *usb, const uint8_t *fw, size_t fw_len)
         usb->ops.reopen(usb->ops.ctx);
     }
     for (tries = 0; tries < 20; tries++) {
-        if (lj1000_read_id(usb, id, (int)sizeof(id)) >= 0 &&
-            lj1000_id_has_fwver(id)) {
+        if (lj1000_read_id(usb, id, (int)sizeof(id)) >= 0 && lj1000_id_has_fwver(id)) {
             return 0;
         }
         sleep_ms(usb, 500);
@@ -85,8 +77,7 @@ int lj1000_upload_firmware(lj1000_usb *usb, const uint8_t *fw, size_t fw_len)
     return -1;
 }
 
-int lj1000_ensure_firmware(lj1000_usb *usb, const uint8_t *fw, size_t fw_len)
-{
+int lj1000_ensure_firmware(lj1000_usb* usb, const uint8_t* fw, size_t fw_len) {
     char id[256];
     if (lj1000_read_id(usb, id, (int)sizeof(id)) < 0) {
         return -1;
@@ -97,13 +88,11 @@ int lj1000_ensure_firmware(lj1000_usb *usb, const uint8_t *fw, size_t fw_len)
     return lj1000_upload_firmware(usb, fw, fw_len);
 }
 
-static int read_pjl_reply(lj1000_usb *usb, char *buf, int buflen)
-{
+static int read_pjl_reply(lj1000_usb* usb, char* buf, int buflen) {
     int got = 0;
     int spins = 0;
     while (got < buflen - 1 && spins < 50) {
-        int n = usb->ops.bulk_in(usb->ops.ctx, (uint8_t *)buf + got,
-                                 buflen - 1 - got, 1000);
+        int n = usb->ops.bulk_in(usb->ops.ctx, (uint8_t*)buf + got, buflen - 1 - got, 1000);
         if (n > 0) {
             got += n;
             buf[got] = 0;
@@ -118,8 +107,7 @@ static int read_pjl_reply(lj1000_usb *usb, char *buf, int buflen)
     return got > 0 ? got : -1;
 }
 
-int lj1000_query_status(lj1000_usb *usb, struct lj1000_status *st)
-{
+int lj1000_query_status(lj1000_usb* usb, struct lj1000_status* st) {
     char q[128];
     char reply[512];
     int qlen;
@@ -129,7 +117,7 @@ int lj1000_query_status(lj1000_usb *usb, struct lj1000_status *st)
     if (qlen < 0) {
         return -1;
     }
-    if (lj1000_write_all(usb, (const uint8_t *)q, (size_t)qlen) < 0) {
+    if (lj1000_write_all(usb, (const uint8_t*)q, (size_t)qlen) < 0) {
         return -1;
     }
     if (read_pjl_reply(usb, reply, (int)sizeof(reply)) < 0) {
@@ -138,9 +126,7 @@ int lj1000_query_status(lj1000_usb *usb, struct lj1000_status *st)
     return lj1000_parse_status(reply, st);
 }
 
-int lj1000_wait_ready(lj1000_usb *usb, unsigned timeout_ms,
-                      struct lj1000_status *st)
-{
+int lj1000_wait_ready(lj1000_usb* usb, unsigned timeout_ms, struct lj1000_status* st) {
     unsigned waited = 0;
     struct lj1000_status local;
     if (!st) {
@@ -161,16 +147,15 @@ int lj1000_wait_ready(lj1000_usb *usb, unsigned timeout_ms,
     return -1;
 }
 
-static int wait_enddoc(lj1000_usb *usb, unsigned timeout_ms)
-{
+static int wait_enddoc(lj1000_usb* usb, unsigned timeout_ms) {
     char buf[2048];
     int got = 0;
     unsigned waited = 0;
 
     buf[0] = 0;
     while (waited < timeout_ms && got < (int)sizeof(buf) - 1) {
-        int n = usb->ops.bulk_in(usb->ops.ctx, (uint8_t *)buf + got,
-                                 (int)sizeof(buf) - 1 - got, 1000);
+        int n = usb->ops.bulk_in(usb->ops.ctx, (uint8_t*)buf + got, (int)sizeof(buf) - 1 - got,
+                                 1000);
         waited += 1000;
         if (n > 0) {
             got += n;
@@ -183,18 +168,16 @@ static int wait_enddoc(lj1000_usb *usb, unsigned timeout_ms)
     return strstr(buf, "ENDDOCPORT") ? 0 : -1;
 }
 
-int lj1000_print_pages(lj1000_usb *usb, const uint8_t *fw, size_t fw_len,
-                       const struct lj1000_page *pages, int npages,
-                       struct lj1000_status *st)
-{
+int lj1000_print_pages(lj1000_usb* usb, const uint8_t* fw, size_t fw_len,
+                       const struct lj1000_page* pages, int npages, struct lj1000_status* st) {
     char pjl[512];
     int n;
     int i;
     int copies;
-    uint8_t *zjs = NULL;
+    uint8_t* zjs = NULL;
     size_t zjs_len = 0;
     int rc = -1;
-    struct lj1000_page *expanded = NULL;
+    struct lj1000_page* expanded = NULL;
     int nexp = 0;
 
     if (!pages || npages <= 0) {
@@ -229,7 +212,7 @@ int lj1000_print_pages(lj1000_usb *usb, const uint8_t *fw, size_t fw_len,
     }
     lj1000_drain_in(usb);
     n = lj1000_build_pjl_preamble(pjl, sizeof(pjl));
-    if (n < 0 || lj1000_write_all(usb, (const uint8_t *)pjl, (size_t)n) < 0) {
+    if (n < 0 || lj1000_write_all(usb, (const uint8_t*)pjl, (size_t)n) < 0) {
         goto out;
     }
     if (lj1000_build_zjs_job(expanded, nexp, &zjs, &zjs_len) < 0) {
@@ -239,7 +222,7 @@ int lj1000_print_pages(lj1000_usb *usb, const uint8_t *fw, size_t fw_len,
         goto out;
     }
     n = lj1000_build_pjl_trailer(pjl, sizeof(pjl));
-    if (n < 0 || lj1000_write_all(usb, (const uint8_t *)pjl, (size_t)n) < 0) {
+    if (n < 0 || lj1000_write_all(usb, (const uint8_t*)pjl, (size_t)n) < 0) {
         goto out;
     }
     if (wait_enddoc(usb, 30000) < 0) {
