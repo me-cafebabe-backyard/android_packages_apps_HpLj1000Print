@@ -71,8 +71,9 @@ class HpLj1000PrintService : PrintService() {
                 Native.PAPER_A4
             }
         val copies = info.copies.coerceAtLeast(1)
+        val landscape = attrs.orientation == PrintAttributes.ORIENTATION_LANDSCAPE
         val pfd = document ?: throw IllegalStateException("missing print document")
-        engine.printPdf(pfd, paper, dpi, copies, dumpRaster = false)
+        engine.printPdf(pfd, paper, dpi, copies, dumpRaster = false, landscape = landscape)
     }
 
     private fun requestPermission(device: UsbDevice) {

@@ -54,8 +54,14 @@ keep it in sync with every behavior, command, or packaging change.
   `0`. Item order does not matter.
 - Type-5 payload is BID only, with no BIH. Pad the chunk to a multiple
   of 16 bytes with `0x00`.
-- After the last USB write, wait for `@PJL ECHO ENDDOCPORT`, then poll
-  status until `CODE=10001` or an error. Allow at least 30 seconds.
+- After the last USB write, wait for `@PJL ECHO ENDDOCPORT`, then keep
+  the USB session open until the engine has gone busy or reported
+  `JOB START` / `JOB END`, and only then accept `CODE=10001`. The first
+  `10001` after `ENDDOCPORT` can arrive before printing starts.
+- If the last sheet leaves the tray after a successful page, `CODE=11000`
+  is paper-out for the next job. Do not fail the job that already printed.
+- Split type-5 BID data into chunks of at most 64 KiB, matching the
+  Windows buffer size.
 - Default 600 dpi rasters are Letter `4896x6368` and A4 `4736x6816`.
   Align width and height down to a multiple of 32. Set bit means black.
   MSB is the leftmost pixel.
@@ -75,6 +81,11 @@ keep it in sync with every behavior, command, or packaging change.
 - `PdfRenderer` with a null transform fits the whole page to the
   destination bitmap. Render at the printable raster size, not at
   72 dpi.
+- Honor `PrintAttributes` landscape by rasterizing to a swapped bitmap
+  and rotating it onto the portrait printer raster. The engine still
+  feeds portrait A4 or Letter.
+- After firmware upload or USB re-enumeration, close and reopen the
+  device before `GET_DEVICE_ID`. Retry a failed ID query.
 - Enable the print service in Settings. USB permission is per attach.
   After a power cycle the printer is a new USB device and needs
   permission again.
@@ -87,13 +98,14 @@ keep it in sync with every behavior, command, or packaging change.
 
 - Single-page host `print-test` jobs have printed at A4 600 dpi,
   Letter 600 dpi, and A4 300 dpi.
-- A two-page job has printed only one imaged sheet and pulled two
-  sheets at once. Treat multi-page delivery as unfinished until a
-  two-page job feeds and images one sheet per page.
-- Android `PdfRenderer` dumps of that two-page PDF contain the full
-  page, including the footer. Page 1 encoded with `Mx=16` contained
-  ATMOVE after the triangle; the printed sheet dropped the bars and
-  footer. Page 2 had no ATMOVE and printed completely.
+- `Mx=0` closed the ATMOVE truncation. Page 1 can keep the bars and
+  footer.
+- Job completion, post-job paper-out, USB reopen, landscape, and 64 KiB
+  BID splits are implemented. Confirm them with a two-page job that
+  stays open until the second sheet ejects, and with a job that ends
+  on an empty tray.
+- `CODE=11000` still latches after paper is reloaded. Recovery needs a
+  power cycle and another firmware upload.
 
 ## Workflow
 

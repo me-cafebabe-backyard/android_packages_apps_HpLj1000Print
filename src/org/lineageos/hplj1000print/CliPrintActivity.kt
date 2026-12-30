@@ -22,6 +22,7 @@ class CliPrintActivity : Activity() {
         val dpi = intent.getIntExtra(EXTRA_DPI, 600)
         val copies = intent.getIntExtra(EXTRA_COPIES, 1)
         val dumpRaster = intent.getBooleanExtra(EXTRA_DUMP, false)
+        val landscape = intent.getBooleanExtra(EXTRA_LANDSCAPE, false)
         if (path.isNullOrEmpty()) {
             writeResult("missing path")
             finish()
@@ -33,7 +34,8 @@ class CliPrintActivity : Activity() {
                     val paper = if (paperName == "letter") Native.PAPER_LETTER else Native.PAPER_A4
                     ParcelFileDescriptor.open(File(path), ParcelFileDescriptor.MODE_READ_ONLY)
                         .use { pfd ->
-                            PrintEngine(this).printPdf(pfd, paper, dpi, copies, dumpRaster)
+                            PrintEngine(this)
+                                .printPdf(pfd, paper, dpi, copies, dumpRaster, landscape)
                         }
                     if (dumpRaster) "dumped" else "printed"
                 } catch (e: Exception) {
@@ -62,6 +64,7 @@ class CliPrintActivity : Activity() {
         const val EXTRA_DPI = "dpi"
         const val EXTRA_COPIES = "copies"
         const val EXTRA_DUMP = "dump"
+        const val EXTRA_LANDSCAPE = "landscape"
         const val RESULT_FILE = "cli-print-result.txt"
     }
 }

@@ -8,6 +8,7 @@ package org.lineageos.hplj1000print
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.util.Log
@@ -22,6 +23,7 @@ class PrintEngine(private val context: Context) {
         dpi: Int,
         copies: Int,
         dumpRaster: Boolean,
+        landscape: Boolean = false,
     ) {
         val jobDpi = if (dpi <= 300) 300 else 600
         val raster =
@@ -29,15 +31,10 @@ class PrintEngine(private val context: Context) {
                 ?: throw IllegalStateException("unsupported paper or dpi")
         val width = raster[0]
         val height = raster[1]
-        val pages = renderPages(document, width, height, copies.coerceAtLeast(1), dumpRaster)
+        val pages =
+            renderPages(document, width, height, copies.coerceAtLeast(1), dumpRaster, landscape)
         if (dumpRaster) {
             return
-        }
-        val device =
-            usb.findDevice()
-                ?: throw IllegalStateException(context.getString(R.string.error_no_printer))
-        if (!usb.hasPermission(device)) {
-            throw IllegalStateException(context.getString(R.string.error_usb_permission))
         }
         val zjs =
             Native.buildZjsJob(
@@ -48,8 +45,17 @@ class PrintEngine(private val context: Context) {
                 IntArray(pages.size) { height },
             ) ?: throw IllegalStateException("ZjStream encode failed")
 
-        usb.open(device)?.use { session ->
-            session.ensureFirmware()
+        var session =
+            usb.openReady()
+                ?: throw IllegalStateException(context.getString(R.string.error_no_printer))
+        try {
+            if (session.ensureFirmware()) {
+                session.close()
+                session =
+                    usb.openReady()
+                        ?: throw IllegalStateException(context.getString(R.string.error_no_printer))
+                session.waitFirmwareResident()
+            }
             val ready = session.waitReady(20000)
             if (ready != UsbPrinter.CODE_READY) {
                 throw IllegalStateException(statusMessage(ready))
@@ -58,14 +64,21 @@ class PrintEngine(private val context: Context) {
             session.writeAll(Native.pjlPreamble() ?: throw IllegalStateException("PJL preamble"))
             session.writeAll(zjs)
             session.writeAll(Native.pjlTrailer() ?: throw IllegalStateException("PJL trailer"))
-            if (!session.waitEndDoc(30000)) {
+            val reply = session.waitEndDoc(30000)
+            if (!reply.contains("ENDDOCPORT")) {
                 throw IllegalStateException(context.getString(R.string.error_print))
             }
-            val done = session.waitReady(30000)
+            val sawJob =
+                reply.contains("JOB START") ||
+                    reply.contains("JOB END") ||
+                    reply.contains("USTATUS PAGE")
+            val done = session.waitJobFinished(60000, sawJob)
             if (done != UsbPrinter.CODE_READY) {
                 throw IllegalStateException(statusMessage(done))
             }
-        } ?: throw IllegalStateException(context.getString(R.string.error_no_printer))
+        } finally {
+            session.close()
+        }
     }
 
     fun renderPages(
@@ -74,17 +87,19 @@ class PrintEngine(private val context: Context) {
         height: Int,
         copies: Int,
         dumpRaster: Boolean,
+        landscape: Boolean = false,
     ): List<ByteArray> {
         val pages = mutableListOf<ByteArray>()
         val seekable = copyToSeekablePdf(pfd)
         PdfRenderer(seekable).use { renderer ->
-            Log.i(TAG, "pdf pages=${renderer.pageCount} raster=${width}x$height")
+            Log.i(
+                TAG,
+                "pdf pages=${renderer.pageCount} raster=${width}x$height landscape=$landscape",
+            )
             for (i in 0 until renderer.pageCount) {
                 renderer.openPage(i).use { page ->
                     Log.i(TAG, "pdf page $i size=${page.width}x${page.height}")
-                    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                    bitmap.eraseColor(Color.WHITE)
-                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+                    val bitmap = renderPageBitmap(page, width, height, landscape)
                     val gray = ByteArray(width * height)
                     val pixels = IntArray(width * height)
                     bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
@@ -106,6 +121,34 @@ class PrintEngine(private val context: Context) {
         }
         seekable.close()
         return pages
+    }
+
+    private fun renderPageBitmap(
+        page: PdfRenderer.Page,
+        width: Int,
+        height: Int,
+        landscape: Boolean,
+    ): Bitmap {
+        val rotate = landscape || page.width > page.height
+        if (!rotate) {
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.WHITE)
+            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+            return bitmap
+        }
+        val sideways = Bitmap.createBitmap(height, width, Bitmap.Config.ARGB_8888)
+        sideways.eraseColor(Color.WHITE)
+        page.render(sideways, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+        val matrix = Matrix().apply { postRotate(90f) }
+        val bitmap =
+            Bitmap.createBitmap(sideways, 0, 0, sideways.width, sideways.height, matrix, true)
+        sideways.recycle()
+        if (bitmap.width == width && bitmap.height == height) {
+            return bitmap
+        }
+        val fitted = Bitmap.createScaledBitmap(bitmap, width, height, true)
+        bitmap.recycle()
+        return fitted
     }
 
     private fun copyToSeekablePdf(pfd: ParcelFileDescriptor): ParcelFileDescriptor {

@@ -25,6 +25,21 @@ class UsbPrinter(private val context: Context) {
 
     fun hasPermission(device: UsbDevice): Boolean = usbManager.hasPermission(device)
 
+    fun openReady(): Session? {
+        repeat(10) {
+            val device = findDevice()
+            if (device != null && hasPermission(device)) {
+                val session = open(device)
+                if (session != null && session.readId() != null) {
+                    return session
+                }
+                session?.close()
+            }
+            SystemClock.sleep(300)
+        }
+        return null
+    }
+
     fun open(device: UsbDevice): Session? {
         if (!usbManager.hasPermission(device)) {
             return null
@@ -64,14 +79,17 @@ class UsbPrinter(private val context: Context) {
         private val inEp: UsbEndpoint,
     ) : AutoCloseable {
         fun readId(): String? {
-            val buf = ByteArray(1024)
-            val n = connection.controlTransfer(0xa1, 0, 0, 0, buf, buf.size, 2000)
-            if (n < 2) {
-                return null
+            repeat(8) {
+                val buf = ByteArray(1024)
+                val n = connection.controlTransfer(0xa1, 0, 0, 0, buf, buf.size, 2000)
+                if (n >= 2) {
+                    val idLen = ((buf[0].toInt() and 0xff) shl 8) or (buf[1].toInt() and 0xff)
+                    val copy = (idLen - 2).coerceAtMost(n - 2).coerceAtLeast(0)
+                    return String(buf, 2, copy, Charsets.US_ASCII)
+                }
+                SystemClock.sleep(250)
             }
-            val idLen = ((buf[0].toInt() and 0xff) shl 8) or (buf[1].toInt() and 0xff)
-            val copy = (idLen - 2).coerceAtMost(n - 2).coerceAtLeast(0)
-            return String(buf, 2, copy, Charsets.US_ASCII)
+            return null
         }
 
         fun writeAll(data: ByteArray) {
@@ -144,14 +162,40 @@ class UsbPrinter(private val context: Context) {
             return last
         }
 
-        fun ensureFirmware() {
+        fun waitJobFinished(timeoutMs: Int, sawJobStart: Boolean): Int {
+            val deadline = SystemClock.elapsedRealtime() + timeoutMs
+            var last = -1
+            var sawJob = sawJobStart
+            while (SystemClock.elapsedRealtime() < deadline) {
+                last = queryStatus()
+                if (last == CODE_BUSY || last == CODE_INIT) {
+                    sawJob = true
+                } else if (last == CODE_READY) {
+                    if (sawJob) {
+                        return last
+                    }
+                } else if (last == CODE_PAPER) {
+                    return if (sawJob) CODE_READY else last
+                } else if (last > 0) {
+                    return last
+                }
+                SystemClock.sleep(500)
+            }
+            return last
+        }
+
+        fun ensureFirmware(): Boolean {
             val id = readId() ?: throw IllegalStateException("GET_DEVICE_ID failed")
             if (id.contains("FWVER:")) {
-                return
+                return false
             }
             val fw = context.assets.open("sihp1000.img").use { it.readBytes() }
             writeAll(fw)
             SystemClock.sleep(4000)
+            return true
+        }
+
+        fun waitFirmwareResident() {
             repeat(20) {
                 val now = readId()
                 if (now != null && now.contains("FWVER:")) {
@@ -162,17 +206,17 @@ class UsbPrinter(private val context: Context) {
             throw IllegalStateException("firmware did not become resident")
         }
 
-        fun waitEndDoc(timeoutMs: Int): Boolean {
+        fun waitEndDoc(timeoutMs: Int): String {
             val deadline = SystemClock.elapsedRealtime() + timeoutMs
             val acc = StringBuilder()
             while (SystemClock.elapsedRealtime() < deadline) {
                 val chunk = readIn(1000) ?: continue
                 acc.append(String(chunk, Charsets.ISO_8859_1))
                 if (acc.contains("ENDDOCPORT")) {
-                    return true
+                    return acc.toString()
                 }
             }
-            return acc.contains("ENDDOCPORT")
+            return acc.toString()
         }
 
         override fun close() {
