@@ -10,3 +10,19 @@ This repository contains:
 - Android `PrintService` app `HpLj1000Print`
 
 Protocol details live in the companion notes used to write this driver.
+
+## Android command-line print
+
+The system print dialog is still the normal path. For a headless job,
+copy a PDF where the app can read it and start `CliPrintActivity`:
+
+```
+adb push job.pdf /data/local/tmp/lj1000-job.pdf
+adb shell am start -W -n org.lineageos.hplj1000print/.CliPrintActivity \
+  --es path /data/local/tmp/lj1000-job.pdf \
+  --es paper a4 --ei dpi 600 --ei copies 1
+adb shell cat /data/data/org.lineageos.hplj1000print/files/cli-print-result.txt
+```
+
+`--ez dump true` rasterizes the PDF into the app cache and skips USB.
+`adb shell cmd print` cannot start a job.
