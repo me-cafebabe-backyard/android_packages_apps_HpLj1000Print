@@ -19,6 +19,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.print.PrintAttributes
+import android.print.PrintJobInfo
 import android.print.PrinterCapabilitiesInfo
 import android.print.PrinterId
 import android.print.PrinterInfo
@@ -39,9 +40,11 @@ class HpLj1000PrintService : PrintService() {
 
     override fun onPrintJobQueued(printJob: PrintJob) {
         printJob.start()
+        val info = printJob.info
+        val document = printJob.document.data
         executor.execute {
             try {
-                deliver(printJob)
+                deliver(info, document)
                 mainHandler.post { printJob.complete() }
             } catch (e: Exception) {
                 Log.e(TAG, "print failed", e)
@@ -54,14 +57,14 @@ class HpLj1000PrintService : PrintService() {
         printJob.cancel()
     }
 
-    private fun deliver(printJob: PrintJob) {
+    private fun deliver(info: PrintJobInfo, document: ParcelFileDescriptor?) {
         val device =
             usb.findDevice() ?: throw IllegalStateException(getString(R.string.error_no_printer))
         if (!usb.hasPermission(device)) {
             requestPermission(device)
             throw IllegalStateException(getString(R.string.error_usb_permission))
         }
-        val attrs = printJob.info.attributes
+        val attrs = info.attributes
         val dpi = attrs.resolution?.horizontalDpi ?: 600
         val paper =
             if (attrs.mediaSize?.id == PrintAttributes.MediaSize.NA_LETTER.id) {
@@ -69,13 +72,13 @@ class HpLj1000PrintService : PrintService() {
             } else {
                 Native.PAPER_A4
             }
-        val copies = printJob.info.copies.coerceAtLeast(1)
+        val copies = info.copies.coerceAtLeast(1)
         val raster =
             Native.paperRaster(paper, if (dpi <= 300) 300 else 600)
                 ?: throw IllegalStateException("unsupported paper or dpi")
         val width = raster[0]
         val height = raster[1]
-        val pfd = printJob.document.data ?: throw IllegalStateException("missing print document")
+        val pfd = document ?: throw IllegalStateException("missing print document")
         val pages = renderPages(pfd, width, height, copies)
         val zjs =
             Native.buildZjsJob(
