@@ -60,8 +60,10 @@ keep it in sync with every behavior, command, or packaging change.
   Align width and height down to a multiple of 32. Set bit means black.
   MSB is the leftmost pixel.
 - JBIG uses `JBG_ILEAVE | JBG_SMID`, options
-  `JBG_LRLTWO | JBG_TPDON | JBG_TPBON | JBG_DPON`, `L0=128`, `Mx=16`,
-  `My=0`.
+  `JBG_LRLTWO | JBG_TPDON | JBG_TPBON | JBG_DPON`, `L0=128`, `Mx=0`,
+  `My=0`. JBIG-KIT emits ATMOVE (`FF 06`) when `Mx` is non-zero, and
+  this printer stops decoding at that marker. Reject any BID that
+  still contains `FF 06`.
 
 ## Android invariants
 
@@ -89,8 +91,9 @@ keep it in sync with every behavior, command, or packaging change.
   sheets at once. Treat multi-page delivery as unfinished until a
   two-page job feeds and images one sheet per page.
 - Android `PdfRenderer` dumps of that two-page PDF contain the full
-  page, including the footer. A missing footer on paper is not by
-  itself a raster bug.
+  page, including the footer. Page 1 encoded with `Mx=16` contained
+  ATMOVE after the triangle; the printed sheet dropped the bars and
+  footer. Page 2 had no ATMOVE and printed completely.
 
 ## Workflow
 

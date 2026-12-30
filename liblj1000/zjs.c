@@ -84,7 +84,7 @@ static void fill_bih(uint8_t* bih, int width, int height) {
     be32(bih + 4, (uint32_t)width);
     be32(bih + 8, (uint32_t)height);
     be32(bih + 12, 128);
-    bih[16] = 0x10;
+    bih[16] = 0x00;
     bih[17] = 0x00;
     bih[18] = 0x03;
     bih[19] = 0x5c;

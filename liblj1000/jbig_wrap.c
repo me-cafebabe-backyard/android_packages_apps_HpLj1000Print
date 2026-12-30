@@ -58,14 +58,23 @@ int lj1000_jbig_encode(const uint8_t* bits, int width, int height, int stride, u
 
     planes[0] = packed;
     jbg_enc_init(&se, (unsigned long)width, (unsigned long)height, 1, planes, data_out, &buf);
+    /* Mx must stay 0. JBIG-KIT emits ATMOVE (FF 06) when Mx is non-zero,
+     * and this printer stops decoding at that marker. */
     jbg_enc_options(&se, JBG_ILEAVE | JBG_SMID, JBG_LRLTWO | JBG_TPDON | JBG_TPBON | JBG_DPON, 128,
-                    16, 0);
+                    0, 0);
     jbg_enc_out(&se);
     jbg_enc_free(&se);
     free(packed);
 
-    if (!buf.data) {
+    if (!buf.data || buf.len < 20) {
+        free(buf.data);
         return -1;
+    }
+    for (size_t i = 20; i + 1 < buf.len; i++) {
+        if (buf.data[i] == 0xff && buf.data[i + 1] == 0x06) {
+            free(buf.data);
+            return -1;
+        }
     }
     *out = buf.data;
     *out_len = buf.len;

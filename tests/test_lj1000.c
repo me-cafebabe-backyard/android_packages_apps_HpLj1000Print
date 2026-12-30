@@ -82,10 +82,18 @@ int main(void) {
     expect(bie_len >= 20, "bie length");
     memcpy(bie_head, bie, 20);
     expect(bie_head[2] == 1, "bih planes");
+    expect(bie_head[16] == 0x00, "bih Mx");
+    expect(bie_head[17] == 0x00, "bih My");
     expect(bie_head[19] == 0x5c, "bih options");
     expect(((bie_head[12] << 24) | (bie_head[13] << 16) | (bie_head[14] << 8) | bie_head[15]) ==
                    128,
            "bih L0");
+    for (size_t i = 20; i + 1 < bie_len; i++) {
+        expect(!(bie[i] == 0xff && bie[i + 1] == 0x06), "no ATMOVE");
+        if (bie[i] == 0xff && bie[i + 1] == 0x06) {
+            break;
+        }
+    }
 
     free(bits);
     free(bie);
