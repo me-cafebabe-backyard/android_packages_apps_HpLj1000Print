@@ -1,0 +1,6 @@
+*.o
+*.a
+*.so
+/host/lj1000-print
+/tests/test_lj1000
+/build/
