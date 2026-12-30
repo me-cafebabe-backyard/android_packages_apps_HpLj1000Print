@@ -10,6 +10,7 @@ This repository contains:
 - Android `PrintService` app `HpLj1000Print`
 
 Protocol details live in the companion notes used to write this driver.
+Agent notes are in `AGENTS.md`.
 
 ## Android command-line print
 
